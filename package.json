@@ -1,0 +1,50 @@
+{
+  "name": "home-hub",
+  "version": "1.37.0",
+  "private": true,
+  "description": "Home Hub — a family calendar, tasks, meals and shopping hub for a kitchen touchscreen and phones",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "deploy": "node build.mjs && wrangler deploy"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "wrangler": "^4.163.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "Your family's Home Hub database (calendar, tasks, meals, lists). Made for you — keep the suggested name."
+      },
+      "PHOTOS": {
+        "description": "Storage for your photo screensaver, nightly backups and the bird chime. Made for you — keep the suggested name."
+      },
+      "OWNER_EMAIL": {
+        "description": "**Your email address.** Only this person can set up the household the first time. Use the same email you'll sign in with."
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "Optional — leave empty. For Google Calendar later (see DEPLOY.md)."
+      },
+      "HUE_CLIENT_ID": {
+        "description": "Optional — leave empty. For Philips Hue lights later (see DEPLOY.md)."
+      },
+      "XERO_CLIENT_ID": {
+        "description": "Optional — leave empty. For Xero business figures later (see DEPLOY.md)."
+      },
+      "ACCESS_TEAM_DOMAIN": {
+        "description": "Leave empty."
+      },
+      "ACCESS_AUD": {
+        "description": "Leave empty."
+      },
+      "ANTHROPIC_API_KEY": {
+        "description": "Optional — for the meal planner, recipe scanning and the assistant. An API key from console.anthropic.com. You can add it later."
+      }
+    }
+  }
+}

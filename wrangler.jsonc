@@ -1,0 +1,45 @@
+// Home Hub — Cloudflare settings for your family's own copy.
+// The Deploy button makes the database and photo storage for you and fills in their IDs.
+// Secrets (keys and passwords) never go in this file: add them in Cloudflare → your Worker → Settings → Variables and Secrets.
+{
+	"name": "home-hub",
+	"main": "worker/index.js",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		"directory": "public",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "home-hub",
+			"database_id": "00000000-0000-4000-8000-000000000000"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "PHOTOS",
+			"bucket_name": "home-hub-photos"
+		}
+	],
+	"vars": {
+		"OWNER_EMAIL": "", // your email address: only this person can set up the household the first time
+		"GOOGLE_CLIENT_ID": "", // optional — Google Calendar (DEPLOY.md, Google Calendar step)
+		"HUE_CLIENT_ID": "", // optional — Philips Hue lights (DEPLOY.md, Hue step)
+		"XERO_CLIENT_ID": "", // optional — Xero business figures (DEPLOY.md, Xero step)
+		"ACCESS_TEAM_DOMAIN": "", // leave empty unless DEPLOY.md says otherwise
+		"ACCESS_AUD": ""
+	},
+	// Every 5 minutes: calendar sync, reminders, backups and the optional solar checks (all within Cloudflare's free plan).
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	},
+	"observability": {
+		"enabled": true
+	}
+}

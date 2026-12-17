@@ -1,0 +1,2 @@
+# Optional: your Anthropic API key, for the meal planner, recipe scanning and the assistant (console.anthropic.com → API keys).
+ANTHROPIC_API_KEY=
