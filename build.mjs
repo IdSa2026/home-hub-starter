@@ -31,6 +31,9 @@ const fontFaces = [400, 500, 600].map((w) => {
   const b64 = readFileSync(join(root, "assets/fonts", `poppins-latin-${w}-normal.woff2`)).toString("base64");
   return `@font-face { font-family: 'Poppins'; font-style: normal; font-weight: ${w}; font-display: swap; src: url(data:font/woff2;base64,${b64}) format('woff2'); }`;
 }).join("\n");
+// The iPhone home-screen icon, built into the page (1.38.0). The iPhone fetches a linked icon without the family's
+// sign-in, so Cloudflare Access turned it away and the iPhone made its own icon from a screenshot instead.
+const touchIcon = readFileSync(join(root, "assets/apple-touch-icon.png")).toString("base64");
 // Keep the inline <script> from being closed early by any string inside the bundle.
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 
@@ -42,7 +45,7 @@ const html = `<!DOCTYPE html>
 <meta name="theme-color" content="#EAF3FC" />
 <title>Home Hub v${version}</title>
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
-<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,${touchIcon}" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Home Hub" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🏠</text></svg>" />
