@@ -1,6 +1,6 @@
 {
   "name": "home-hub",
-  "version": "1.38.0",
+  "version": "1.39.0",
   "private": true,
   "description": "Home Hub — a family calendar, tasks, meals and shopping hub for a kitchen touchscreen and phones",
   "type": "module",

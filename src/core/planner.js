@@ -27,6 +27,15 @@ export const RECIPE_SITES = [
   "hot-thai-kitchen.com", "indianhealthyrecipes.com", "loveandlemons.com",
 ];
 
+// The family's favourite recipe site (1.39.0): the planner uses its recipes first — saved ones, then real ones
+// found on the site — before other sites, and makes up its own ideas only as a last resort.
+export const FAVOURITE_SITE = { domain: "recipetineats.com", name: "RecipeTin Eats" };
+const isFavourite = (r, fav = FAVOURITE_SITE) => !!fav && String((r && r.sourceUrl) || "").toLowerCase().includes(fav.domain);
+// A saved recipe for the planner: its main ingredients, with ★ in front when it's from the favourite site.
+export const plannerRecipeLine = (r, fav = FAVOURITE_SITE) => (isFavourite(r, fav) ? "★ " : "") + recipeLine(r);
+// Favourite-site recipes first, so the AI sees them first.
+const favouritesFirst = (list, fav) => [...list.filter((r) => isFavourite(r, fav)), ...list.filter((r) => !isFavourite(r, fav))];
+
 // When the AI service refuses some sites ("The following domains are not accessible…: ['a.com', 'b.com']"),
 // the sites it named — so the planner can drop them and search the rest.
 export function refusedSites(message) {
@@ -69,24 +78,25 @@ export function pantryForPlanner(pantry, today) {
 
 // The shape every suggested meal comes back in.
 const MEAL_SHAPE = `{"dish": short name, "from": "saved" | "web" | "idea" | "simple", "url": the recipe page (only for "web"), "uses": [pantry items it uses, named as in the pantry list], "needs": [what we'd have to buy], "kids": {child's name: how to serve it for them} (only if THE FAMILY below lists children)}`;
-const FROM_RULES = `"from" means: "saved" = one of our saved recipes (copy its title EXACTLY, without the [brackets]); "web" = a real recipe page you found by searching (give its exact url — never make one up); "idea" = a new home-made recipe idea of your own built around what's in the pantry; "simple" = no recipe needed (fruit, toast, yoghurt, leftovers).`;
+const FROM_RULES = `"from" means: "saved" = one of our saved recipes (copy its title EXACTLY, without the ★ or the [brackets]); "web" = a real recipe page you found by searching (give its exact url — never make one up); "idea" = a new home-made recipe idea of your own built around what's in the pantry; "simple" = no recipe needed (fruit, toast, yoghurt, leftovers).`;
 
 // The "Plan my week" request.
-export function plannerPrompt({ recipes, servings, summary, pantryText, slots = PLAN_SLOTS, recipesForSlot, webSearch, sites = RECIPE_SITES, dateText = "", familyText = "" }) {
-  const byMeal = slots.map((s) => `${s}: ${recipesForSlot(recipes, s).map(recipeLine).join(" | ") || "none"}`).join("\n");
+export function plannerPrompt({ recipes, servings, summary, pantryText, slots = PLAN_SLOTS, recipesForSlot, webSearch, sites = RECIPE_SITES, dateText = "", familyText = "", favourite = FAVOURITE_SITE }) {
+  const byMeal = slots.map((s) => `${s}: ${favouritesFirst(recipesForSlot(recipes, s), favourite).map((r) => plannerRecipeLine(r, favourite)).join(" | ") || "none"}`).join("\n");
+  const favSearch = favourite && sites.includes(favourite.domain);
   return `Plan a week of family meals, Monday–Sunday: breakfast, lunch, dinner and snacks, for ${servings} people, in Australia.
 ${dateText ? `${dateText}\n` : ""}${familyText ? `\n${familyText}\n` : ""}
 WHAT'S IN OUR PANTRY, FRIDGE AND FREEZER (cook from this first; things marked USE SOON go early in the week):
 ${pantryText || "(the pantry list is empty)"}
 
-OUR SAVED RECIPES (main ingredients in [brackets]):
+OUR SAVED RECIPES (main ingredients in [brackets]${favourite ? `; ★ = from ${favourite.name}, our favourite recipe site` : ""}):
 ${byMeal}
 ${summary ? `\nWHAT WE KNOW ABOUT THIS FAMILY — follow it:\n${summary}\nChoose meals the whole family will enjoy: lean towards what people like and the favourites, keep anyone's dislikes out of shared meals (or say "(no mushrooms for Sam)" in the dish name if it's easy to leave out), and never include a NEVER food.\n` : ""}
 HOW TO CHOOSE:
 - Build the week around what we already have, so we buy as little as possible. Use the USE SOON things first.
-- Mix our saved recipes with new ideas so the week has variety.${webSearch ? `
-- Search the web for new dinner (and lunch) recipes that use what we have. Spread them across DIFFERENT sites — for example ${sites.slice(0, 8).join(", ")} — not all from one. Use up to 4 searches, then stop searching and write the plan.` : `
-- Make up new ideas yourself from what's in the pantry (from "idea"). Don't give web links.`}
+${favourite ? `- ${favourite.name} FIRST: for dinners and lunches, use our ★ saved ${favourite.name} recipes first, then other saved recipes${webSearch && favSearch ? `, then new real recipes from ${favourite.name} (search ${favourite.domain} — from "web" with the page's exact url)` : ""}. ${webSearch ? "Other recipe sites only when" : "New ideas of your own (from \"idea\") only when"} ${favourite.name} has nothing that fits${webSearch ? `, and make up your own ideas (from "idea") only as a last resort` : ""}. Keep variety — don't repeat a dish in the week.` : "- Mix our saved recipes with new ideas so the week has variety."}${webSearch ? `
+- Search the web for new dinner (and lunch) recipes that use what we have.${favourite && favSearch ? ` Search ${favourite.domain} first; if you need more, try other sites such as ${sites.filter((x) => x !== favourite.domain).slice(0, 6).join(", ")}.` : ` Spread them across DIFFERENT sites — for example ${sites.slice(0, 8).join(", ")} — not all from one.`} Use up to 4 searches, then stop searching and write the plan.` : `
+- Don't give web links.`}
 - Balance quick weeknights with a bigger weekend meal. Breakfasts and snacks can be simple.
 
 ${FROM_RULES}
@@ -95,16 +105,16 @@ Your final answer must be ONLY JSON, with all seven weekday keys Mon to Sun (in 
 }
 
 // Swap one meal: a single different suggestion for that day and meal.
-export function swapPrompt({ day, slot, current, others, recipes, servings, summary, pantryText, recipesForSlot, webSearch, dateText = "", familyText = "" }) {
+export function swapPrompt({ day, slot, current, others, recipes, servings, summary, pantryText, recipesForSlot, webSearch, dateText = "", familyText = "", favourite = FAVOURITE_SITE }) {
   return `Suggest one different ${slot.toLowerCase()} for ${day} for a family of ${servings} in Australia, instead of "${current || "nothing"}".${dateText ? `\n${dateText}` : ""}
 Don't repeat anything already in this week's plan: ${others.join(", ") || "nothing yet"}.
 ${familyText ? `\n${familyText.split("\n").filter((l) => !l.includes('"Baby"')).join("\n")}\n` : ""}
 WHAT'S IN OUR PANTRY (cook from this first; USE SOON things are best):
 ${pantryText || "(empty)"}
 
-OUR SAVED RECIPES for ${slot}: ${recipesForSlot(recipes, slot).map(recipeLine).join(" | ") || "none"}
+OUR SAVED RECIPES for ${slot}${favourite ? ` (★ = from ${favourite.name}, our favourite — pick those first)` : ""}: ${favouritesFirst(recipesForSlot(recipes, slot), favourite).map((r) => plannerRecipeLine(r, favourite)).join(" | ") || "none"}
 ${summary ? `\nWHAT WE KNOW ABOUT THIS FAMILY — follow it (never a NEVER food):\n${summary}\n` : ""}
-${webSearch ? "You may search once for a recipe page if that gives a better option." : "Don't give web links."}
+${webSearch ? `You may search once for a recipe page if that gives a better option${favourite ? ` — search ${favourite.domain} first` : ""}.` : "Don't give web links."}
 ${FROM_RULES}
 Your final answer must be ONLY JSON shaped ${MEAL_SHAPE}`;
 }
@@ -114,7 +124,7 @@ Your final answer must be ONLY JSON shaped ${MEAL_SHAPE}`;
 export function cleanMeal(raw, recipes, pantry) {
   const m = typeof raw === "string" ? { dish: raw } : raw;
   if (!m || typeof m !== "object") return null;
-  const dish = clean(m.dish || m.title || m.name, 80);
+  const dish = clean(m.dish || m.title || m.name, 80).replace(/^★\s*/, "");
   if (!dish) return null;
   const saved = findRecipeByTitle(recipes, dish);
   let from = SOURCES.includes(m.from) ? m.from : "idea";
