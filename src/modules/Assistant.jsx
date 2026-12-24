@@ -10,7 +10,10 @@ import { newId } from "../core/ids.js";
 import { pantryForPlanner } from "../core/planner.js";
 import { addLearned, tasteSummary } from "../core/tastes.js";
 import { AllergyWarnings } from "./meals/HomeCards.jsx";
-import { askClaude } from "../lib/ai.js";
+import { askWithSites } from "../lib/askSites.js";
+import { recipeFromLink } from "../lib/recipeAI.js";
+import { optionsRules, recipeSites, splitOptions } from "../core/recipeSearch.js";
+import { RecipeOptions } from "./meals/RecipeOptions.jsx";
 import { BigButton, Card, SectionTitle } from "../ui/atoms.jsx";
 import { C } from "../ui/theme.js";
 import { WeekPlanner } from "./meals/WeekPlanner.jsx";
@@ -29,10 +32,15 @@ function RecipeChatCard({ recipe, onCook, saved }) {
     </div>
   );
 }
-function Reply({ text, onCook, recipes }) {
-  return splitRecipes(text).map((part, i) => (part.kind === "recipe"
-    ? <RecipeChatCard key={i} recipe={part.recipe} onCook={onCook} saved={!!findRecipeByTitle(recipes || [], part.recipe.title)} />
-    : <ReplyText key={i} text={part.text} />));
+// Real recipes it found on the agreed sites come as cards to choose from (1.40.0).
+function Reply({ text, onCook, recipes, sites, onSaveOption }) {
+  const { text: rest, options } = splitOptions(text, sites);
+  return <>
+    {splitRecipes(rest).map((part, i) => (part.kind === "recipe"
+      ? <RecipeChatCard key={i} recipe={part.recipe} onCook={onCook} saved={!!findRecipeByTitle(recipes || [], part.recipe.title)} />
+      : <ReplyText key={i} text={part.text} />))}
+    {options.length > 0 && <RecipeOptions options={options} recipes={recipes} onSave={onSaveOption} />}
+  </>;
 }
 function ReplyText({ text }) {
   const span = (b) => b.parts.map((p, j) => (p.bold ? <strong key={j} style={{ fontWeight: 700 }}>{p.text}</strong> : <span key={j}>{p.text}</span>));
@@ -73,12 +81,25 @@ export function AssistantModule({ settings, setSettings, recipes, setRecipes, me
     if (followRef.current) toLatest(); else if (last) setUnseen(true);
   }, [msgs.length, last && last.id, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const siteInfo = recipeSites(settings);
+  // Save a recipe it found: Home Hub reads the page for the whole recipe (1.40.0).
+  const saveOption = async (o) => {
+    const have = recipes.find((r) => (r.sourceUrl && r.sourceUrl === o.url) || r.title.toLowerCase() === o.title.toLowerCase());
+    if (have) return have;
+    const r = { ...(await recipeFromLink(o.url)), id: newId("r"), tint: "#DCEBFD" };
+    setRecipes((p) => [r, ...p.filter((x) => x.sourceUrl !== r.sourceUrl)]);
+    notify(`Saved “${r.title}” to the recipe box`, C.mint);
+    return r;
+  };
+  // The choices it has offered lately, so "put number 2 on Tuesday" can save that one first.
+  const offered = () => msgs.filter((m) => m.role === "assistant").slice(-6).flatMap((m) => splitOptions(m.content, siteInfo.sites).options);
   const book = recipes.map((r) => `${r.title} (${r.cuisine || "Other"}, ${recipeEffort(r)}, ${r.minutes} min)`).join("; ") || "none yet";
   // Asked fresh for every message, so the date, time, plan and pantry are always current.
   const context = () => assistantContext({
     now: now || new Date(), todayKey, servings, recipeBook: book, mealPlan,
     pantryText: pantryForPlanner(pantry, todayKey), tastes: tasteSummary(tastes, members, todayKey),
     family: assistantFamilyText(members, todayKey, presence),
+    searchRules: optionsRules(siteInfo),
     mealTimes: TIMED_SLOTS.map((s) => { const r = readyBy(settings || {}, todayKey, s), u = readyBy({ mealTimes: (settings || {}).mealTimes }, todayKey, s); return `${s.toLowerCase()} ${timeText(r)}${r !== u ? ` today (usually ${timeText(u)})` : ""}`; }).join(", "),
   });
 
@@ -91,8 +112,14 @@ export function AssistantModule({ settings, setSettings, recipes, setRecipes, me
     setInput(""); setBusy(true);
     try {
       const history = chatForAi(addMessage(chat, mine), 20); // the conversation so far, including earlier visits
-      const reply = await askClaude({ system: context(), maxTokens: 6000, effort: "low", messages: history });
+      const { text: reply } = await askWithSites({ sites: siteInfo.sites, searches: 3, fetches: 2, system: context(), maxTokens: 8000, effort: "low", messages: history });
       const { text: shown, learned, plan: changes } = splitActions(reply);
+      // A recipe it found and is putting on the plan is saved first, so the shopping list and cook mode have it.
+      const picks = [...splitOptions(shown, siteInfo.sites).options, ...offered()];
+      for (const c of changes) {
+        const o = picks.find((x) => x.title.toLowerCase() === String(c.meal || "").trim().toLowerCase());
+        if (o) { try { c.meal = (await saveOption(o)).title; } catch { /* keep the name on the plan */ } }
+      }
       let notes = [];
       if (learned.length && setTastes) {
         const r = addLearned(tastes, learned, members, todayKey);
@@ -157,7 +184,7 @@ export function AssistantModule({ settings, setSettings, recipes, setRecipes, me
             <div key={m.id || i} style={{ display: "contents" }}>
               {dayOf(m) && dayOf(m) !== dayOf(msgs[i - 1] || {}) && <div style={{ alignSelf: "center", fontSize: 12, color: C.sub, fontWeight: 600, margin: "4px 0" }}>{dayLabel(dayOf(m))}</div>}
               <div data-msg="" data-testid={`chat-${m.role}`} style={{ alignSelf: m.role === "user" ? "flex-end" : "flex-start", maxWidth: "88%", padding: "12px 16px", borderRadius: 18, fontSize: 15, lineHeight: 1.55, background: m.role === "user" ? C.peach : "#F6F9FD", color: C.ink, whiteSpace: m.role === "user" ? "pre-wrap" : "normal" }}>
-                {m.role === "user" ? m.content : <Reply text={m.content} onCook={onCook} recipes={recipes} />}
+                {m.role === "user" ? m.content : <Reply text={m.content} onCook={onCook} recipes={recipes} sites={siteInfo.sites} onSaveOption={saveOption} />}
                 {m.planned && <div data-testid="chat-planned" style={{ marginTop: 8, fontSize: 13, color: m.undone ? C.sub : C.mintDeep, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ textDecoration: m.undone ? "line-through" : "none" }}>📅 On the plan: {planLine(m.planned)}</span>
                   {m.undone ? <span>· undone</span> : <button onClick={() => undoPlan(m)} style={{ border: "none", borderRadius: 999, padding: "6px 12px", minHeight: 32, background: "#FFFFFF", color: C.ink, fontFamily: "inherit", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>Undo</button>}

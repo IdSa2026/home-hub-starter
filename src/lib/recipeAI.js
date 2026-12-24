@@ -4,6 +4,8 @@
 import { CATEGORIES, CUISINES, EFFORTS, extractJson, normalizeRecipe, siteName } from "../core/meals.js";
 import { MEAL_SLOTS } from "../core/recipes.js";
 import { askClaude } from "./ai.js";
+import { askWithSites } from "./askSites.js";
+import { ideasPrompt, splitOptions } from "../core/recipeSearch.js";
 
 const SHAPE = `{"title": string, "servings": number, "minutes": number,
  "cuisine": one of ${JSON.stringify(CUISINES)},
@@ -75,4 +77,18 @@ export async function recipeForDish(dish, { uses = [], servings = 4, tastes = ""
 Keep the title close to "${String(dish).slice(0, 80)}". Return it as ${SHAPE}\nWrite the method as short, clear steps for a kitchen screen.\n${RULES}` }],
   });
   return normalizeRecipe(extractJson(text), { imported: "planner" });
+}
+
+// "Ideas from recipe sites" (1.40.0): real recipes found on the agreed websites, to choose from.
+// → { options, searched }. With no web search available, options is empty and the caller falls back.
+export async function recipeOptionsFromSites({ meal, cuisine, effort, ingredients, avoid = [], tastes = "", sites, favourite }) {
+  const brief = [
+    meal && meal !== "All" ? `for ${meal.toLowerCase()}` : "",
+    cuisine && cuisine !== "All" ? `${cuisine} cuisine` : "",
+    effort && effort !== "All" ? `${EFFORTS.find((e) => e.id === effort).label.toLowerCase()} effort` : "",
+    ingredients ? `using: ${ingredients}` : "",
+  ].filter(Boolean).join(", ");
+  const { text, searched } = await askWithSites({ sites, searches: 4, fetches: 0, maxTokens: 6000, effort: "low",
+    messages: [{ role: "user", content: ideasPrompt({ brief, avoid, tastes, sites, favourite }) }] });
+  return { options: searched ? splitOptions(text, sites).options : [], searched };
 }

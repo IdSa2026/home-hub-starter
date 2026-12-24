@@ -47,7 +47,7 @@ export function plannerDateText(now, todayKey) {
 }
 
 // The meal assistant's briefing.
-export function assistantContext({ now, todayKey, servings, recipeBook, mealPlan, pantryText, tastes, family = "", mealTimes = "" }) {
+export function assistantContext({ now, todayKey, servings, recipeBook, mealPlan, pantryText, tastes, family = "", mealTimes = "", searchRules = "" }) {
   return `You are Home Hub, a friendly household meal-planning assistant on a kitchen touchscreen in Australia. Keep answers short, warm and practical (read at arm's length while cooking). The family cooks for ${servings}.
 
 RIGHT NOW: ${nowLine(now)}. "Tonight", "tomorrow" and weekdays mean the dates below.${mealTimes ? `
@@ -64,7 +64,7 @@ SAVED RECIPES: ${recipeBook || "none yet"}.${tastes ? `\n\nWHAT WE KNOW ABOUT TH
 When you suggest a meal, say what it uses from the pantry and what they'd need to buy. Earlier messages in this conversation are real history — use them.${family ? `\nTHE FAMILY: ${family}` : ""}
 
 ${RECIPE_RULES}
-
+${searchRules ? `\n${searchRules}\n` : ""}
 ${PLAN_RULES}
 
 ${LEARN_RULES}`;

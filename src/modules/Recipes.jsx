@@ -8,6 +8,7 @@ import { CUISINES, EFFORTS, filterRecipes, findRecipeByTitle } from "../core/mea
 import { MEAL_SLOTS } from "../core/recipes.js";
 import { BigButton, Card } from "../ui/atoms.jsx";
 import { C, SHADOW } from "../ui/theme.js";
+import { recipeSites } from "../core/recipeSearch.js";
 import { AddRecipe } from "./meals/AddRecipe.jsx";
 import { RecipeDetail } from "./meals/RecipeDetail.jsx";
 import { PlanCard, ShoppingPeek, TastesCard, TonightCard, WeekStrip } from "./meals/HomeCards.jsx";
@@ -31,7 +32,7 @@ function RecipeCard({ r, onOpen }) {
   );
 }
 
-export function RecipesModule({ recipes, setRecipes, addToShopping, notify, mealPlan, tastes, setTastes, members, shopping, setShopping, onBought, planner, parent, now, todayKey, go, portrait, onCook }) {
+export function RecipesModule({ settings, recipes, setRecipes, addToShopping, notify, mealPlan, tastes, setTastes, members, shopping, setShopping, onBought, planner, parent, now, todayKey, go, portrait, onCook }) {
   const [openId, setOpenId] = useState(null);
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState({ meal: "All", cuisine: "All", effort: "All", q: "" });
@@ -53,7 +54,7 @@ export function RecipesModule({ recipes, setRecipes, addToShopping, notify, meal
     );
   }
   if (adding) {
-    return <AddRecipe recipes={recipes} tasteNote={tasteSummary(tastes, members, todayKey)} onSave={(r, close, quiet) => { save(r, quiet); if (close) setAdding(false); }} onClose={() => setAdding(false)} />;
+    return <AddRecipe recipes={recipes} siteInfo={recipeSites(settings)} tasteNote={tasteSummary(tastes, members, todayKey)} onSave={(r, close, quiet) => { save(r, quiet); if (close) setAdding(false); }} onClose={() => setAdding(false)} />;
   }
 
   const pickDay = (key, dinner) => {

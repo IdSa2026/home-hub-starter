@@ -4,6 +4,7 @@ import { newId } from "../core/ids.js";
 import { NIGHT_DEFAULTS } from "../core/screensaver.js";
 import { MealTimesSetting } from "./meals/CookTimes.jsx";
 import { BirdChimeCard } from "./settings/BirdChimeCard.jsx";
+import { RecipeSitesSetting } from "./settings/RecipeSitesSetting.jsx";
 import { AI_KEY_SETTING, aiIsHosted, hasAiKey } from "../lib/ai.js";
 import { BackupCard, OnlineCard } from "./settings/OnlineCards.jsx";
 import { StatusCard } from "./settings/StatusCard.jsx";
@@ -174,6 +175,7 @@ export function SettingsModule({ members, setMembers, settings, setSettings, pho
       <Card>
         <SectionTitle tint={C.peach}>Meals</SectionTitle>
         <MealTimesSetting settings={settings} update={update} SettingRow={SettingRow} inputS={inputS} />
+        <RecipeSitesSetting settings={settings} update={update} inputS={inputS} />
       </Card>
 
       <Card>

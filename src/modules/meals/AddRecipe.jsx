@@ -1,18 +1,20 @@
 // Home Hub — src/modules/meals/AddRecipe.jsx
-// Five ways in: a web link, a photo, pasted text, AI ideas, or typed by hand.
+// Five ways in: a web link, a photo, pasted text, ideas from the agreed recipe sites, or typed by hand.
 // AI routes show a preview first; nothing is saved until "Save".
 import { useState, useRef } from "react";
 import { CUISINES, EFFORTS, effortFor, normalizeRecipe, parseIngredientLine, parseLinks, siteName } from "../../core/meals.js";
 import { MEAL_SLOTS } from "../../core/recipes.js";
 import { hasAiKey } from "../../lib/ai.js";
-import { recipeFromLink, recipeFromPhoto, recipeFromText, recipeIdeas } from "../../lib/recipeAI.js";
+import { recipeFromLink, recipeFromPhoto, recipeFromText, recipeIdeas, recipeOptionsFromSites } from "../../lib/recipeAI.js";
+import { recipeSites } from "../../core/recipeSearch.js";
+import { RecipeOptions } from "./RecipeOptions.jsx";
 import { BigButton, Card, SectionTitle } from "../../ui/atoms.jsx";
 import { C } from "../../ui/theme.js";
 import { RecipeTags, field, pill } from "./bits.jsx";
 
-const MODES = [["link", "🔗 From links"], ["photo", "📷 Scan a photo"], ["text", "📋 Paste text"], ["ideas", "✦ Ideas from AI"], ["manual", "✎ Type it in"]];
+const MODES = [["link", "🔗 From links"], ["photo", "📷 Scan a photo"], ["text", "📋 Paste text"], ["ideas", "✦ Ideas from recipe sites"], ["manual", "✎ Type it in"]];
 
-export function AddRecipe({ recipes, onSave: save, onClose, tasteNote = "" }) {
+export function AddRecipe({ recipes, onSave: save, onClose, tasteNote = "", siteInfo = recipeSites(null) }) {
   const [saved, setSaved] = useState([]); // titles saved while this panel is open
   const onSave = (r, close, quiet) => { setSaved((p) => [r.title, ...p]); save(r, close, quiet); };
   const [mode, setMode] = useState("link");
@@ -46,6 +48,21 @@ export function AddRecipe({ recipes, onSave: save, onClose, tasteNote = "" }) {
     setBusy(false);
   };
   const ai = hasAiKey();
+  // Ideas: real recipes from the agreed sites to choose from; if search isn't available, the AI's own (1.40.0).
+  const [options, setOptions] = useState([]);
+  const [note, setNote] = useState("");
+  const findIdeas = async () => {
+    if (busy) return;
+    setBusy(true); setError(""); setPreviews([]); setOptions([]); setNote("");
+    const ask = { ...brief, avoid: recipes.map((r) => r.title), tastes: tasteNote };
+    try {
+      const { options: found } = await recipeOptionsFromSites({ ...ask, ...siteInfo });
+      if (found.length) setOptions(found);
+      else { setPreviews(await recipeIdeas(ask)); setNote("Couldn't search the recipe sites just now — here are the AI's own ideas instead."); }
+    } catch (e) { setError(e.message || "Something went wrong"); }
+    finally { setBusy(false); }
+  };
+  const saveOption = async (o) => { const r = await recipeFromLink(o.url); onSave(r, false, true); return r; };
 
   const run = async (fn) => {
     setBusy(true); setError(""); setPreviews([]);
@@ -77,7 +94,7 @@ export function AddRecipe({ recipes, onSave: save, onClose, tasteNote = "" }) {
         <BigButton tint="#F1F6FC" style={{ minHeight: 40, padding: "6px 14px" }} onClick={onClose}>Close</BigButton>
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-        {MODES.map(([id, label]) => <button key={id} onClick={() => { setMode(id); setError(""); setPreviews([]); }} style={pill(mode === id)}>{label}</button>)}
+        {MODES.map(([id, label]) => <button key={id} onClick={() => { setMode(id); setError(""); setPreviews([]); setOptions([]); setNote(""); }} style={pill(mode === id)}>{label}</button>)}
       </div>
 
       {!ai && mode !== "manual" && (
@@ -138,8 +155,11 @@ export function AddRecipe({ recipes, onSave: save, onClose, tasteNote = "" }) {
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input aria-label="Ingredients to use" value={brief.ingredients} onChange={(e) => setBrief({ ...brief, ingredients: e.target.value })} placeholder="Ingredients to use up (optional), e.g. chicken, spinach" style={{ ...field, flex: 1, minWidth: 220 }} />
-            <BigButton tint={C.peach} deep={C.peachDeep} onClick={() => run(() => recipeIdeas({ ...brief, avoid: recipes.map((r) => r.title), tastes: tasteNote }))}>{busy ? "Thinking…" : "✦ Suggest 3"}</BigButton>
+            <BigButton tint={C.peach} deep={C.peachDeep} onClick={findIdeas}>{busy ? "Searching the recipe sites…" : "✦ Find 5"}</BigButton>
           </div>
+          <div style={{ fontSize: 13, color: C.sub }}>Searches {siteInfo.favourite ? <><b>{siteInfo.favourite.name}</b> first, then </> : ""}your other recipe websites (Settings → Meals).</div>
+          {note && <div style={{ fontSize: 13.5, color: C.peachDeep, fontWeight: 600 }}>{note}</div>}
+          {options.length > 0 && <RecipeOptions options={options} recipes={recipes} onSave={saveOption} />}
         </div>
       )}
       {mode === "manual" && (

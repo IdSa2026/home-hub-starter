@@ -19,6 +19,7 @@ import { firstFoodsText } from "../core/kids.js";
 import { normalizeMealPlan } from "../core/recipes.js";
 import { noteApproved, noteSwap, preferenceWarnings, tasteSummary } from "../core/tastes.js";
 import { askClaude } from "./ai.js";
+import { recipeSites } from "../core/recipeSearch.js";
 import { recipeForDish, recipeFromLink } from "./recipeAI.js";
 
 const TINTS = ["#DCEBFD", "#FFF0C2", "#FFE2E9", "#D8F2E4", "#FFE6D3", "#E2DBFB"];
@@ -33,7 +34,7 @@ async function pool(jobs, size, onDone) {
   await Promise.all(Array.from({ length: Math.min(size, jobs.length) }, worker));
 }
 
-export function useMealPlanner({ recipes, setRecipes, servings, tastes, setTastes, members, todayKey, now, setMealPlan, notify, pantry, addItemsToShopping, activeListName, presence, setMealNotes, mealNotes, mealPlan, kids }) {
+export function useMealPlanner({ recipeSiteList, recipes, setRecipes, servings, tastes, setTastes, members, todayKey, now, setMealPlan, notify, pantry, addItemsToShopping, activeListName, presence, setMealNotes, mealNotes, mealPlan, kids }) {
   const [planning, setPlanning] = useState(false);
   const [progress, setProgress] = useState(null); // { startedAt, step } while planning; { error } after a failed try (1.32.1)
   const [warnings, setWarnings] = useState([]);
@@ -45,13 +46,14 @@ export function useMealPlanner({ recipes, setRecipes, servings, tastes, setTaste
   const home = presence || (() => true);
   // Portions by plan day: the usual number, fewer on days a child in shared care is away.
   const servingsFor = () => { const keys = Object.fromEntries(weekAhead(todayKey).map((d) => [d.day, d.key])); return (day) => servingsOn(servings, members, home, keys[day] || todayKey); };
-  const base = () => ({ recipes, servings, summary: summary(), pantryText: pantryForPlanner(pantry, todayKey), recipesForSlot: recipesForMeal,
+  const siteInfo = recipeSites({ recipeSites: recipeSiteList }); // the agreed sites, favourite first (1.40.0)
+  const base = () => ({ sites: siteInfo.sites, favourite: siteInfo.favourite, recipes, servings, summary: summary(), pantryText: pantryForPlanner(pantry, todayKey), recipesForSlot: recipesForMeal,
     dateText: plannerDateText(now || new Date(), todayKey), familyText: [plannerFamilyText(members, todayKey, home, servings), firstFoodsText(members, kids, todayKey)].filter(Boolean).join("\n") });
 
   // Ask with web search. If some sites refuse the search, drop them and try again; if search isn't
   // available at all, ask again without it (and say so).
   const ask = async (makePrompt, searches) => {
-    let sites = RECIPE_SITES;
+    let sites = siteInfo.sites;
     for (let tries = 0; tries < 2; tries++) {
       try {
         return { text: await askClaude({ maxTokens: 16000, effort: "medium", join: "", tools: webTool(searches, sites), messages: [{ role: "user", content: makePrompt(true) }] }), searched: true };

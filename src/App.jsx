@@ -303,7 +303,7 @@ export function HomeHubApp() {
     ? addStock(p, [{ name: item.name, amount: item.amount, unit: item.unit, category: item.category, ref: item.id }], todayKey, () => newId("pan"))
     : undoStock(p, item.id)));
   const activeList = groceryList(shopping);
-  const planner = useMealPlanner({ recipes, setRecipes, servings: settings.mealServings || 4, tastes, setTastes: (fn) => updateTastes(fn), members, todayKey, now, setMealPlan, notify, pantry, presence, setMealNotes, mealNotes, mealPlan, kids,
+  const planner = useMealPlanner({ recipeSiteList: settings.recipeSites, recipes, setRecipes, servings: settings.mealServings || 4, tastes, setTastes: (fn) => updateTastes(fn), members, todayKey, now, setMealPlan, notify, pantry, presence, setMealNotes, mealNotes, mealPlan, kids,
     addItemsToShopping, activeListName: activeList ? activeList.name : "the shopping list" });
   // Cook mode (1.25.0): any recipe, full screen, from the recipe page, the assistant's chat or Home.
   const { cook, element: cookView } = useCook({ recipes, setRecipes, mealPlan, mealNotes, todayKey, servings: settings.mealServings || 4, notify, portrait,
@@ -383,7 +383,7 @@ export function HomeHubApp() {
           {module === "calendar" && <CalendarModule events={events} setEvents={setEvents} notify={notify} now={now} portrait={portrait} phone={phone} members={members} google={google} feeds={feeds} />}
           {module === "weather" && <WeatherModule weather={weather} settings={settings} refreshWeather={refreshWeather} portrait={portrait} goSettings={() => setModule("settings")} notify={notify}
             onPickLocation={hub.online && hub.me && hub.me.role === "child" ? null : (patch) => setSettings((s) => ({ ...s, ...patch }))} />}
-          {module === "recipes" && <RecipesModule recipes={recipes} setRecipes={setRecipes} addToShopping={addToShopping} notify={notify}
+          {module === "recipes" && <RecipesModule settings={settings} recipes={recipes} setRecipes={setRecipes} addToShopping={addToShopping} notify={notify}
             mealPlan={mealPlan} tastes={tastes} setTastes={updateTastes} members={members} shopping={shopping} setShopping={setShopping} onBought={onBought}
             planner={planner} parent={parent} now={now} todayKey={todayKey} go={setModule} portrait={portrait} onCook={cook} />}
           {module === "shopping" && <ShoppingModule shopping={shopping} setShopping={setShopping} onBought={onBought} phone={phone} />}
